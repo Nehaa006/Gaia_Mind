@@ -1,0 +1,10 @@
+numpy
+pandas
+gymnasium
+stable-baselines3
+
+# Add these to your project
+torch
+torch-geometric    # For the GNN part
+gluonts            # For Chronos-2/TimesFM integration
+pettingzoo         # For the MARL environment
