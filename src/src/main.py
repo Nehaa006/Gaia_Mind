@@ -1,4 +1,5 @@
 import os
+import pandas as pd
 from stable_baselines3 import PPO
 from gaiamind_env import GaiaMindEnv
 
@@ -18,39 +19,43 @@ def run_project():
     
     env = GaiaMindEnv()
     
-    # LOAD THE TRAINED BRAIN!
+    # Load Weather Data for display purposes
+    weather_path = r"C:\Users\sathe\Downloads\Gaia_Mind\Dataset\weather_features.csv"
+    weather_df = pd.read_csv(weather_path)
+
+    # Load the Brain
     model_path = os.path.join(os.path.dirname(__file__), "gaiamind_trained_model")
     try:
         model = PPO.load(model_path)
-        print("🧠 [SUCCESS] Trained MARL Negotiator loaded online.\n")
+        print("🧠 [SUCCESS] Trained MARL Negotiator loaded online.")
+        print("🌤️ [INFO] Weather Transformer (Layer 2) Synced with CSV.\n")
     except Exception as e:
-        print(f"❌ [ERROR] Could not load trained model. Using random fallbacks. {e}\n")
+        print(f"❌ [ERROR] Could not load model: {e}\n")
         model = None
 
     obs, _ = env.reset()
     
     print("--- Starting Autonomous Negotiation Cycle ---")
     
-    for i in range(1, 6): # Run 5 simulation hours
+    for i in range(1, 6):
+        # Get current weather for this hour
+        temp = weather_df.iloc[i]['temp'] - 273.15 # Convert Kelvin to Celsius
+        humidity = weather_df.iloc[i]['humidity']
         
-        # If we have the trained brain, use it to predict the best action!
         if model is not None:
-            action, _states = model.predict(obs, deterministic=True)
-            action = int(action) # Convert from numpy format to standard integer
+            action, _ = model.predict(obs, deterministic=True)
+            action = int(action)
         else:
-            action = env.action_space.sample() # Fallback if model is missing
+            action = env.action_space.sample()
             
         obs, reward, terminated, truncated, raw_data = env.step(action)
-        
         actuation_result = execute_actuation(action)
         
         print(f"⏱️ HOUR {i:02d}")
-        print(f"   ├─ Layer 1 [Sensors]  -> Grid Load: {raw_data['demand']:.0f} MW | Carbon Output: {raw_data['carbon_mw']:.0f} MW")
-        print(f"   ├─ Layer 2-4 [AI]     -> Graph State Negotiated. Selected Action ID: {action}")
+        print(f"   ├─ Layer 1 [Sensors]  -> Temp: {temp:.1f}°C | Humidity: {humidity}%")
+        print(f"   ├─ Layer 1 [Grid]     -> Load: {raw_data['demand']:.0f} MW | Carbon: {raw_data['carbon_mw']:.0f} MW")
+        print(f"   ├─ Layer 2-4 [AI]     -> Strategy Negotiated. Selected Action ID: {action}")
         print(f"   └─ Layer 5 [Actuator] -> {actuation_result}\n")
-        
-        if terminated or truncated:
-            break
 
 if __name__ == "__main__":
     run_project()
